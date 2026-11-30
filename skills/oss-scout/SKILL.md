@@ -1,6 +1,6 @@
 ---
 name: oss-scout
-description: "Before building an unfamiliar feature, workflow or agent from scratch, search GitHub for open-source projects that already solve it, read how they actually do it, compare the approaches, and only then plan the build. Use this whenever someone asks you to build, design or plan something you have not built in this codebase before and that other teams are likely to have solved (a reviewer bot, a retry or scheduling system, flaky-test detection, an eval or hill-climbing loop, a metrics report, a sync job, a parser, a rate limiter, an agent memory), when they say 'scout', 'prior art', 'what do others do', 'look at open source first', or when a plan is about to invent a mechanism from first principles. Also use it to decide that no scout is needed. Not for one-line changes, well-known edits in familiar code, or picking a library version."
+description: "Before building an unfamiliar feature, workflow or agent from scratch, search GitHub for open-source projects that already solve it, read how they actually do it, compare the approaches, and only then plan the build. Use this whenever someone asks you to build, design or plan something you have not built in this codebase before and that other teams are likely to have solved (a reviewer bot, a retry or scheduling system, flaky-test detection, an eval or hill-climbing loop, a metrics report, a sync job, a parser, a rate limiter, an agent memory), when they say 'scout', 'prior art', 'what do others do', 'look at open source first', or when a plan is about to invent a mechanism from first principles. Also use it to decide that no scout is needed. Also use its mine mode when someone drops links to repos, skill/agent/MCP catalog pages (aitmpl.com and similar) or articles and asks whether they are useful, says 'mine this', or when a weekly idea-mining run fires: it screens cheaply, deep-reads only the finds that pass, maps each to a workflow, checks it against what the team already runs, files adopt items and logs every key so nothing is reviewed twice. Not for one-line changes, well-known edits in familiar code, or picking a library version."
 ---
 
 # Open-source scout
@@ -8,6 +8,11 @@ description: "Before building an unfamiliar feature, workflow or agent from scra
 "Don't write an unfamiliar feature from scratch. Search GitHub for open-source projects, compare their approaches, then start."
 
 The point is not a reading list. It is a better first design: a mechanism someone has already debugged, the edge cases they hit, and a test to prove it works on *your* data before you adopt it. A good scout takes 15-40 minutes and changes the plan. A bad one is a list of star counts.
+
+## Two modes
+
+- **Build scout** (Steps 0-5 below): before building a mechanism, find how others built it.
+- **Mine mode** (`references/mine.md`): someone hands you links, a catalog or articles, or the weekly run fires. Dedupe against the log, screen with no model, then a cheap model, deep-read only the finalists, give each a verdict (adopt, trial, assess, hold, have, skip, dup) mapped to a workflow, file the adopt items, and write the log rows last. `scripts/mine.py` does the free stages. Read mine.md before starting one.
 
 ## Step 0. Decide whether to scout (30 seconds)
 

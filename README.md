@@ -16,7 +16,7 @@ folder in your Claude skills directory. Each skill is self-contained.
 | `initiative-intake` | Interview a strategic objective into an Initiative that contains Projects |
 | `triage-enrich` | Complete an existing Not-Ready Triage item — asks for missing commitments, never invents them |
 | `model-advisor` | Pick the AI model for each workflow from fresh benchmark and price sources; writes a matrix a router can read |
-| `oss-scout` | Before building an unfamiliar feature, search GitHub for open-source projects that solved it, read their code, compare approaches, and plan a replay on your own data before adopting anything |
+| `oss-scout` | Before building an unfamiliar feature, search GitHub for open-source projects that solved it, read their code, compare approaches, and plan a replay on your own data before adopting anything. Mine mode: turn dropped links, skill catalogs and articles into verdicts and tickets, cheapest screen first, nothing reviewed twice |
 | `feedback-intake` | Capture feedback, problems, or improvement ideas about any part of the business as one actionable, audit-logged record |
 | `log-papercut` | When a skill or tool snags you, append one structured line (tried, expected, got, fix) to a shared log so the snags get grouped weekly and fixed |
 
