@@ -98,7 +98,7 @@ function requestsOf(rows, chain) {
   return out;
 }
 
-const z = () => ({ requests: 0, input_tokens: 0, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: 0, cost_usd: 0, cost_parts: { input: 0, cache_write: 0, cache_read: 0, output: 0 } });
+const z = () => ({ requests: 0, unpriced_requests: 0, input_tokens: 0, cache_write_tokens: 0, cache_read_tokens: 0, output_tokens: 0, cost_usd: 0, cost_parts: { input: 0, cache_write: 0, cache_read: 0, output: 0 } });
 function add(acc, q) {
   const u = q.usage;
   acc.requests++;
@@ -106,6 +106,7 @@ function add(acc, q) {
   acc.cache_write_tokens += u.cache_creation_input_tokens ?? 0;
   acc.cache_read_tokens += u.cache_read_input_tokens ?? 0;
   acc.output_tokens += u.output_tokens ?? 0;
+  if (!q.price) acc.unpriced_requests++;
   if (q.price) {
     acc.cost_usd += q.price.total;
     for (const k of Object.keys(acc.cost_parts)) acc.cost_parts[k] += q.price[k];
@@ -154,14 +155,14 @@ export function analyze(mainFile, opts = {}) {
       if (uncached >= breakTokens) {
         const gapMin = prev ? (q.at - prev.at) / 60000 : null;
         const ttlMin = prev && (prev.usage.cache_creation?.ephemeral_1h_input_tokens ?? 0) > 0 ? 60 : 5;
-        let cause;
-        if (!prev) cause = c.name === "main" ? "cold start (session start or resume)" : "cold start (sub-agent's first request)";
-        else if (q.model !== prev.model) cause = `model switch (${prev.model} to ${q.model})`;
-        else if (q.afterCompact) cause = "compaction";
-        else if (gapMin >= ttlMin) cause = `idle ${Math.round(gapMin)} min, cache expired (${ttlMin} min TTL)`;
-        else if (prev.ctx > ctx * 1.2) cause = "context rewritten (compaction or rewind)";
-        else cause = "prefix changed (system prompt, tools or earlier history edited)";
-        breaks.push({ chain: c.name, step: q.step, at: new Date(q.at).toISOString(), uncached_tokens: uncached, cost_usd: q.price ? q.price.cache_write + q.price.input : null, cause });
+        let cause, code;
+        if (!prev) { code = "cold_start"; cause = c.name === "main" ? "cold start (session start or resume)" : "cold start (sub-agent's first request)"; }
+        else if (q.model !== prev.model) { code = "model_switch"; cause = `model switch (${prev.model} to ${q.model})`; }
+        else if (q.afterCompact) { code = "compaction"; cause = "compaction"; }
+        else if (gapMin >= ttlMin) { code = "idle_expired"; cause = `idle ${Math.round(gapMin)} min, cache expired (${ttlMin} min TTL)`; }
+        else if (prev.ctx > ctx * 1.2) { code = "context_rewritten"; cause = "context rewritten (compaction or rewind)"; }
+        else { code = "prefix_changed"; cause = "prefix changed (system prompt, tools or earlier history edited)"; }
+        breaks.push({ chain: c.name, step: q.step, at: new Date(q.at).toISOString(), uncached_tokens: uncached, cost_usd: q.price ? q.price.cache_write + q.price.input : null, cause, code });
       }
       q.ctx = ctx;
       prev = q;
@@ -173,7 +174,7 @@ export function analyze(mainFile, opts = {}) {
   let prevAt = null;
   for (const q of reqs) {
     if (!steps.has(q.step)) {
-      steps.set(q.step, { step: q.step, kind: "turn", started_at: new Date(q.at).toISOString(), idle_before_min: prevAt == null ? null : Math.round((q.at - prevAt) / 60000), model: q.model, ...z(), tools: {}, cache_breaks: 0, cache_break_usd: 0 });
+      steps.set(q.step, { step: q.step, kind: "turn", started_at: new Date(q.at).toISOString(), idle_before_min: prevAt == null ? null : Math.round((q.at - prevAt) / 60000), model: q.model, ...z(), tools: {}, cache_breaks: 0, cache_break_usd: 0, cache_break_causes: [] });
     }
     const s = steps.get(q.step);
     add(s, q);
@@ -184,6 +185,7 @@ export function analyze(mainFile, opts = {}) {
     const s = steps.get(b.step);
     s.cache_breaks++;
     s.cache_break_usd += b.cost_usd ?? 0;
+    if (!s.cache_break_causes.includes(b.code)) s.cache_break_causes.push(b.code);
   }
   const stepList = [...steps.values()].map((s) => {
     const top = Object.entries(s.tools).sort((a, b) => b[1] - a[1])[0];
@@ -191,9 +193,13 @@ export function analyze(mainFile, opts = {}) {
   });
 
   const subagents = agents.map((a, i) => {
-    const s = { n: i + 1, agent_id: a.id, agent_type: a.type, parent_step: a.parentStep, model: a.reqs[0]?.model ?? "unknown", ...z(), cache_breaks: 0, cache_break_usd: 0 };
+    const s = { n: i + 1, agent_id: a.id, agent_type: a.type, parent_step: a.parentStep, model: a.reqs[0]?.model ?? "unknown", ...z(), cache_breaks: 0, cache_break_usd: 0, cache_break_causes: [] };
     for (const q of a.reqs) add(s, q);
-    for (const b of breaks.filter((b) => b.chain === a.id)) { s.cache_breaks++; s.cache_break_usd += b.cost_usd ?? 0; }
+    for (const b of breaks.filter((b) => b.chain === a.id)) {
+      s.cache_breaks++;
+      s.cache_break_usd += b.cost_usd ?? 0;
+      if (!s.cache_break_causes.includes(b.code)) s.cache_break_causes.push(b.code);
+    }
     return s;
   });
 
@@ -248,13 +254,17 @@ export function toSql(r, project, thread, table = "thread_run_steps") {
   const rows = [
     ...r.steps.map((s) => ["turn", s.step, null, null, s.model, s.top_tool, s.idle_before_min, s]),
     ...r.subagents.map((a) => ["subagent", a.n, a.agent_type, a.parent_step, a.model, null, null, a]),
-  ].map(([kind, n, type, parent, model, tool, idle, s]) =>
-    `(${q(project)}, ${q(thread)}, ${q(kind)}, ${n}, ${q(type)}, ${parent ?? "null"}, ${q(model)}, ${q(tool)}, ${idle ?? "null"}, ${s.requests}, ${s.input_tokens}, ${s.cache_write_tokens}, ${s.cache_read_tokens}, ${s.output_tokens}, ${s.cost_usd.toFixed(4)}, ${s.cost_parts.cache_read.toFixed(4)}, ${s.cache_breaks}, ${s.cache_break_usd.toFixed(4)})`);
+  ].map(([kind, n, type, parent, model, tool, idle, s]) => {
+    // A step with any unpriced request stores its dollar columns as NULL: unknown, not free.
+    const money = (x) => (s.unpriced_requests ? "null" : x.toFixed(4));
+    const causes = s.cache_break_causes.length ? q(s.cache_break_causes.join(",")) : "null";
+    return `(${q(project)}, ${q(thread)}, ${q(kind)}, ${n}, ${q(type)}, ${parent ?? "null"}, ${q(model)}, ${q(tool)}, ${idle ?? "null"}, ${s.requests}, ${s.input_tokens}, ${s.cache_write_tokens}, ${s.cache_read_tokens}, ${s.output_tokens}, ${money(s.cost_usd)}, ${money(s.cost_parts.cache_write)}, ${money(s.cost_parts.cache_read)}, ${s.cache_breaks}, ${money(s.cache_break_usd)}, ${causes})`;
+  });
   if (!rows.length) return "-- no priced requests";
   return `insert into ${table}
   (project, thread_ref, step_kind, step_no, agent_type, parent_step, model, top_tool, idle_before_min,
-   requests, input_tokens, cache_write_tokens, cache_read_tokens, output_tokens, cost_usd, cache_read_usd,
-   cache_breaks, cache_break_usd)
+   requests, input_tokens, cache_write_tokens, cache_read_tokens, output_tokens, cost_usd, cache_write_usd,
+   cache_read_usd, cache_breaks, cache_break_usd, cache_break_causes)
 values
   ${rows.join(",\n  ")}
 on conflict (project, thread_ref, kind, step_kind, step_no) do update set
@@ -262,8 +272,9 @@ on conflict (project, thread_ref, kind, step_kind, step_no) do update set
   top_tool = excluded.top_tool, idle_before_min = excluded.idle_before_min, requests = excluded.requests,
   input_tokens = excluded.input_tokens, cache_write_tokens = excluded.cache_write_tokens,
   cache_read_tokens = excluded.cache_read_tokens, output_tokens = excluded.output_tokens,
-  cost_usd = excluded.cost_usd, cache_read_usd = excluded.cache_read_usd,
-  cache_breaks = excluded.cache_breaks, cache_break_usd = excluded.cache_break_usd;`;
+  cost_usd = excluded.cost_usd, cache_write_usd = excluded.cache_write_usd, cache_read_usd = excluded.cache_read_usd,
+  cache_breaks = excluded.cache_breaks, cache_break_usd = excluded.cache_break_usd,
+  cache_break_causes = excluded.cache_break_causes;`;
 }
 
 function newestTranscript() {

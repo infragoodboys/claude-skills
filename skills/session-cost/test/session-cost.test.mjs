@@ -84,5 +84,16 @@ test("SQL carries numbers and categories only", () => {
   assert.throws(() => toSql(analyze(fixture()), "p", "t", "x; drop table y"), /bad --table/);
   assert.match(sql, /'subagent', 1, 'Explore', 1, 'claude-haiku-5-5'/);
   assert.doesNotMatch(sql, /wake 2|sweep/);
+  assert.match(sql, /'cold_start'\)/);
   assert.throws(() => toSql(analyze(fixture())), /--project/);
+});
+
+test("a step with an unpriced model stores NULL dollars, not 0", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "session-cost-"));
+  const file = path.join(dir, "s.jsonl");
+  fs.writeFileSync(file, [prompt(0, "w"), asst(0, "r1", "some-future-model", usage(2, 1000, 0, 10))].map((r) => JSON.stringify(r)).join("\n"));
+  const r = analyze(file);
+  assert.deepEqual(r.unpriced_models, ["some-future-model"]);
+  const sql = toSql(r, "p", "t");
+  assert.match(sql, /, null, null, null, 0, null, null\)/);
 });
