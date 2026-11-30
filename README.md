@@ -19,6 +19,7 @@ folder in your Claude skills directory. Each skill is self-contained.
 | `oss-scout` | Before building an unfamiliar feature, search GitHub for open-source projects that solved it, read their code, compare approaches, and plan a replay on your own data before adopting anything. Mine mode: turn dropped links, skill catalogs and articles into verdicts and tickets, cheapest screen first, nothing reviewed twice |
 | `feedback-intake` | Capture feedback, problems, or improvement ideas about any part of the business as one actionable, audit-logged record |
 | `log-papercut` | When a skill or tool snags you, append one structured line (tried, expected, got, fix) to a shared log so the snags get grouped weekly and fixed |
+| `session-cost` | Split a Claude Code session's cost by step, sub-agent and cause, and name every cache break (cold start, idle past TTL, model switch, compaction); prints JSON, text or a ledger upsert |
 
 The 4 intake/enrich skills share a common "Operating Contract" (Definition of Ready, audit schema, ask-don't-guess rule for commitment fields) — each ships its own copy under `references/readiness-contract.md` + `references/CONTEXT.md` so it stays self-contained; the source of truth lives in the original GBG Fibery deployment these were built for. Adapt the Fibery-specific field/database names to your own tool if reusing.
 
