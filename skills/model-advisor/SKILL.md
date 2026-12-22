@@ -48,6 +48,14 @@ Run the screen every week; it spends no model money beyond the session.
 5. Race only passing candidates, cheapest first, on the step's own eval in its own harness, one step at a time, other steps held fixed. Default cap $5 a week across all races; stop at the cap and carry the rest to next week. A bigger race is a money ask for the owner.
 6. A race verdict changes production only through the usual PR and the owner's go.
 
+## Before a step moves to a new model
+
+A model's prompting guide changes with every version, and a prompt tuned for the last one can do worse on the next. Do this for each new model, also a newer version of the one in use.
+
+1. Read the vendor's own prompting guide for that exact version, and its migration guide when there is one. For Claude: `https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-<name>.md` and `https://platform.claude.com/docs/en/models/<name>/migration-guide.md`.
+2. Compare each moving step's prompt and settings with it: default effort, thinking that can't be turned off, new stop reasons, dropped parameters, lines the guide says to remove. Add a line the guide offers only when our own eval shows the behaviour it fixes.
+3. Record the guide links, the day they were read, and what changed or why nothing did, in the repo that names the model. If that repo keeps a register of model guides with a check behind it, the entry goes there. If it has none, propose one: a list a test compares with every model id in the code, so a new model can't merge with its guide unread.
+
 ## Output
 
 Write to `agent-platform/model-advisor/` in project files:
